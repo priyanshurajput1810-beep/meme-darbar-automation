@@ -34,6 +34,10 @@ jobs:
           AUDIO=$(find incoming -type f \
             \( -iname '*.mp3' -o -iname '*.wav' \) \
             | head -n 1)
+                    if [ -z "$AUDIO" ]; then
+            AUDIO=/tmp/test-beep.wav
+            ffmpeg -f lavfi -i "sine=frequency=440:duration=8" "$AUDIO"
+          fi
           echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
           echo "audio=$AUDIO" >> "$GITHUB_OUTPUT"
 
