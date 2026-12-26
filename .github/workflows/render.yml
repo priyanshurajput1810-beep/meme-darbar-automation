@@ -7,7 +7,10 @@ on:
       - 'incoming/**'
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: render-reel
 
 jobs:
   render:
@@ -16,44 +19,45 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
 
-      - name: Install Python and FFmpeg
+      - name: Install FFmpeg
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg
-          python --version
-          ffmpeg -version
 
-      - name: Find input files
-        id: files
+      - name: Make reel from newest meme
         run: |
-          IMAGE=$(find incoming -type f \
-            \( -iname '*.jpg' -o -iname '*.png' -o -iname '*.jpeg' \) \
-            | head -n 1)
-          AUDIO=$(find incoming -type f \
-            \( -iname '*.mp3' -o -iname '*.wav' \) \
-            | head -n 1)
-          if [ -z "$AUDIO" ]; then
-            AUDIO=/tmp/friends.mp3
-            curl -fsSL -o "$AUDIO" "https://raw.githubusercontent.com/zuujis-cc0/opengameart-music-69/56f202981d9e4397d099e913299732cf06a27fa1/friends-2018/Komiku%20-%20Tale%20on%20the%20Late%20-%2004%20Friends%2C%202018_0.mp3"
-          fi
-          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
-          echo "audio=$AUDIO" >> "$GITHUB_OUTPUT"
+          IMAGE=""
+          while IFS= read -r f; do
+            case "${f,,}" in
+              *.jpg|*.jpeg|*.png)
+                if [ -f "$f" ]; then IMAGE="$f"; break; fi ;;
+            esac
+          done < <(git -c core.quotepath=false log --diff-filter=AM --name-only --pretty=format: -- incoming)
+          if [ -z "$IMAGE" ]; then echo "No meme found"; exit 1; fi
 
-      - name: Render reel
-        if: steps.files.outputs.image != '' && steps.files.outputs.audio != ''
-        run: |
-          python render_reel.py \
-            --image "${{ steps.files.outputs.image }}" \
-            --audio "${{ steps.files.outputs.audio }}" \
-            --output output/meme-darbar-reel.mp4 \
-            --duration 8
+          NAME=$(basename "${IMAGE%.*}" | tr -c 'A-Za-z0-9_\n-' '_')
+          OUT="reels/$NAME.mp4"
+          if [ -f "$OUT" ]; then echo "Reel already made: $OUT"; exit 0; fi
 
-      - name: Save rendered video
-        if: success()
+          AUDIO=/tmp/friends.mp3
+          curl -fsSL -o "$AUDIO" "https://raw.githubusercontent.com/zuujis-cc0/opengameart-music-69/56f202981d9e4397d099e913299732cf06a27fa1/friends-2018/Komiku%20-%20Tale%20on%20the%20Late%20-%2004%20Friends%2C%202018_0.mp3"
+
+          python3 render_reel.py --image "$IMAGE" --audio "$AUDIO" --output "$OUT" --duration 8
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$OUT"
+          git commit -m "Add reel $NAME"
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+      - name: Save copy of reels
         uses: actions/upload-artifact@v4
         with:
           name: meme-darbar-reel
-          path: output/
-          if-no-files-found: ignore
+          path: reels/
           retention-days: 3
