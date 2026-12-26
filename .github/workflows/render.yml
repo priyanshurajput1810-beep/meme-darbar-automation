@@ -1,4 +1,3 @@
-
 name: Meme Darbar Reel Renderer
 
 on:
@@ -34,9 +33,9 @@ jobs:
           AUDIO=$(find incoming -type f \
             \( -iname '*.mp3' -o -iname '*.wav' \) \
             | head -n 1)
-                    if [ -z "$AUDIO" ]; then
-            AUDIO=/tmp/test-beep.wav
-            ffmpeg -f lavfi -i "sine=frequency=440:duration=8" "$AUDIO"
+          if [ -z "$AUDIO" ]; then
+            AUDIO=/tmp/friends.mp3
+            curl -fsSL -o "$AUDIO" "https://raw.githubusercontent.com/zuujis-cc0/opengameart-music-69/56f202981d9e4397d099e913299732cf06a27fa1/friends-2018/Komiku%20-%20Tale%20on%20the%20Late%20-%2004%20Friends%2C%202018_0.mp3"
           fi
           echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
           echo "audio=$AUDIO" >> "$GITHUB_OUTPUT"
