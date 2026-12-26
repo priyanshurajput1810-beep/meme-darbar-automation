@@ -1,0 +1,56 @@
+
+name: Meme Darbar Reel Renderer
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'incoming/**'
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Python and FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python --version
+          ffmpeg -version
+
+      - name: Find input files
+        id: files
+        run: |
+          IMAGE=$(find incoming -type f \
+            \( -iname '*.jpg' -o -iname '*.png' -o -iname '*.jpeg' \) \
+            | head -n 1)
+          AUDIO=$(find incoming -type f \
+            \( -iname '*.mp3' -o -iname '*.wav' \) \
+            | head -n 1)
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          echo "audio=$AUDIO" >> "$GITHUB_OUTPUT"
+
+      - name: Render reel
+        if: steps.files.outputs.image != '' && steps.files.outputs.audio != ''
+        run: |
+          python render_reel.py \
+            --image "${{ steps.files.outputs.image }}" \
+            --audio "${{ steps.files.outputs.audio }}" \
+            --output output/meme-darbar-reel.mp4 \
+            --duration 8
+
+      - name: Save rendered video
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: meme-darbar-reel
+          path: output/
+          if-no-files-found: ignore
+          retention-days: 3
